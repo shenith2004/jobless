@@ -1,0 +1,158 @@
+import asyncio
+import httpx
+import json
+import ssl
+import socket
+import os
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin, urlparse
+from datetime import datetime
+
+# ANSI Color Codes for Terminal UI
+class Colors
+    GREEN = '033[92m'
+    RED = '033[91m'
+    CYAN = '033[96m'
+    YELLOW = '033[93m'
+    RESET = '033[0m'
+    BOLD = '033[1m'
+
+class CyberStartupScanner
+    def __init__(self, target_url)
+        if not target_url.startswith('http')
+            target_url = fhttps{target_url}
+        self.target_url = target_url.strip()
+        self.domain = urlparse(self.target_url).netloc
+        self.semaphore = asyncio.Semaphore(10)
+        self.headers = {User-Agent CyberStartup-Scanner1.1}
+        
+        self.results = {
+            timestamp datetime.now().strftime(%Y-%m-%d %H%M%S),
+            target self.target_url,
+            security_headers {},
+            ssl_config {},
+            discovered_assets {urls [], forms []},
+            hidden_dirs []
+        }
+
+    def sanitize_url(self, url)
+        Strips non-printable characters like x08 to prevent URL errors.
+        return .join(char for char in url if char.isprintable()).strip()
+
+    def check_ssl_tls(self)
+        print(fn{Colors.BOLD}{'═'50})
+        print(f║ {'TLSSSL CONFIGURATION (A02)'^46} ║)
+        print(f{'═'50}{Colors.RESET})
+        try
+            context = ssl.create_default_context()
+            with socket.create_connection((self.domain, 443), timeout=5) as sock
+                with context.wrap_socket(sock, server_hostname=self.domain) as ssock
+                    version = ssock.version()
+                    cipher = ssock.cipher()[0]
+                    is_secure = any(v in version for v in [TLSv1.2, TLSv1.3])
+                    
+                    self.results[ssl_config] = {protocol version, cipher cipher, secure is_secure}
+                    
+                    status_color = Colors.GREEN if is_secure else Colors.RED
+                    print(fProtocol  {version})
+                    print(fCipher    {cipher})
+                    print(fStatus    {status_color}{('✔ SECURE' if is_secure else '❌ WEAK PROTOCOL')}{Colors.RESET})
+        except Exception
+            print(f{Colors.RED}❌ SSL Check Failed Port 443 unreachable.{Colors.RESET})
+            self.results[ssl_config] = {error Connection failed}
+
+    def check_security_headers(self, headers)
+        checks = {
+            Content-Security-Policy Prevents XSS,
+            Strict-Transport-Security Enforces HTTPS,
+            X-Frame-Options Prevents Clickjacking,
+            X-Content-Type-Options Prevents Sniffing,
+            Referrer-Policy Privacy Control
+        }
+        print(fn{Colors.BOLD}{'═'50})
+        print(f║ {'SECURITY HEADER ANALYSIS (A05)'^46} ║)
+        print(f{'═'50}{Colors.RESET})
+        for header, risk in checks.items()
+            val = headers.get(header)
+            is_present = val is not None
+            status = f{Colors.GREEN}✔ PRESENT{Colors.RESET} if is_present else f{Colors.RED}❌ MISSING{Colors.RESET}
+            self.results[security_headers][header] = PRESENT if is_present else MISSING
+            print(f{header25}  {status})
+
+    async def run_spider(self)
+        print(fn{Colors.BOLD}{'═'50})
+        print(f║ {'WEB CRAWLER & ASSET DISCOVERY'^46} ║)
+        print(f{'═'50}{Colors.RESET})
+        async with httpx.AsyncClient(verify=False, follow_redirects=True) as client
+            try
+                resp = await client.get(self.target_url, headers=self.headers, timeout=10)
+                self.check_security_headers(resp.headers)
+                
+                soup = BeautifulSoup(resp.text, 'lxml')
+                for a in soup.find_all('a', href=True)
+                    raw_link = urljoin(self.target_url, a['href']).split('#')[0]
+                    clean_link = self.sanitize_url(raw_link)
+                    if self.domain in clean_link and clean_link not in self.results[discovered_assets][urls]
+                        self.results[discovered_assets][urls].append(clean_link)
+                
+                for form in soup.find_all('form')
+                    self.results[discovered_assets][forms].append({action form.get(action)})
+
+                print(f{Colors.CYAN}[+] Found {len(self.results['discovered_assets']['urls'])} Unique URLs)
+                print(f[+] Found {len(self.results['discovered_assets']['forms'])} Forms (Attack Vectors){Colors.RESET})
+            except Exception as e
+                print(f{Colors.RED}[-] Crawl Error {e}{Colors.RESET})
+
+    async def brute_force(self)
+        path = usrsharewordlistsdirbcommon.txt
+        if not os.path.exists(path)
+            print(f{Colors.YELLOW}[-] Kali Wordlist not found. Skipping.{Colors.RESET})
+            return
+
+        print(fn{Colors.BOLD}{'═'50})
+        print(f║ {'HIDDEN DIRECTORY DISCOVERY'^46} ║)
+        print(f{'═'50}{Colors.RESET})
+        
+        with open(path, 'r', errors='ignore') as f
+            words = [self.sanitize_url(line.strip()) for line in f if line.strip() and not line.startswith('#')]
+
+        async with httpx.AsyncClient(verify=False) as client
+            tasks = [self.check_path(client, urljoin(self.target_url + , w)) for w in words[150]]
+            await asyncio.gather(tasks)
+
+    async def check_path(self, client, url)
+        async with self.semaphore
+            try
+                r = await client.head(url, timeout=5.0)
+                if r.status_code in [200, 403, 401]
+                    print(f  {Colors.YELLOW}[Found] {r.status_code}  {url}{Colors.RESET})
+                    self.results[hidden_dirs].append({url url, status r.status_code})
+            except pass
+
+    def save_results(self)
+        filename = freport_{self.domain.replace('.', '_')}.json
+        with open(filename, w) as f
+            json.dump(self.results, f, indent=4)
+        print(fn{Colors.BOLD}{Colors.GREEN}[!] Final JSON Report saved to {filename}{Colors.RESET})
+
+async def main()
+    print(f{Colors.BOLD}{Colors.CYAN}Cyber Startup Scanner 1.1{Colors.RESET})
+    target = input(Target URL ).strip()
+    scanner = CyberStartupScanner(target)
+    
+    print(fn{Colors.BOLD}Select Scan Type{Colors.RESET})
+    print(f{Colors.CYAN}[1]{Colors.RESET} Basic Scan (Headers, SSL, Spider))
+    print(f{Colors.CYAN}[2]{Colors.RESET} Full Audit (Basic + Kali Wordlist Brute-force))
+    
+    choice = input(nChoice ).strip()
+
+    scanner.check_ssl_tls()
+    await scanner.run_spider()
+    
+    if choice == 2
+        await scanner.brute_force()
+        
+    scanner.save_results()
+
+if __name__ == __main__
+    asyncio.run(main())
